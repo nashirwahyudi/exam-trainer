@@ -42,7 +42,9 @@ npm test
 | Tryout | A full timed exam that saves every answer |
 | Latihan | Ten questions on one topic, explained after each answer |
 | Buku Salah | Mistakes waiting for review, including ones you add from other tryouts |
-| Nilai | Score history, exam date, personal targets, app lock, and backups |
+| Nilai | Score history, theme, exam date, personal targets, app lock, and backups |
+
+The app follows the phone's light or dark setting. To choose one yourself, open **Nilai → Tampilan**. Animations are off during a timed tryout, and everywhere if the phone is set to reduce motion.
 
 ### What decides the daily plan
 
@@ -87,15 +89,26 @@ Progress stays in your browser's `localStorage`. There is no account, server dat
 | `engine.js` | Scoring, question selection, review schedule, and daily plan. Knows nothing about CPNS. |
 | `app.js` | Screens, saved data, and user actions |
 | `lock.js` | Fingerprint, face, or PIN lock |
-| `packs/cpns-skd.json` | Exam rules and questions |
+| `mask.js`, `tools/mask-pack.js` | Scramble and unscramble the question pack |
+| `packs/cpns-skd.dat` | Exam rules and questions, scrambled |
+| `art.js`, `art/` | Illustrations and the code that plays them |
+| `vendor/` | The lottie-web animation player |
 | `test/engine.test.js` | Tests for the engine and the CPNS pack |
 | `index.html`, `style.css` | Page shell and styling |
 
-It is plain JavaScript with no dependencies, so any static web host can serve it.
+It is plain JavaScript with nothing to install or build, so any static web host can serve it. The animation player is included, so the site loads nothing from other companies.
 
 ## Add questions or another exam
 
-Add a question to `questions` in the pack:
+The app loads a scrambled pack, so questions can't be read at a glance or picked up by search engines. **This is masking, not encryption:** the key is in `mask.js`, and anyone technical can undo it.
+
+1. Run `npm run unmask` to create a readable `packs/cpns-skd.json`. Git ignores this file, so it is never published.
+2. Edit it.
+3. Run `npm run mask` to update `packs/cpns-skd.dat`, then `npm test`.
+
+`unmask` overwrites the `.json`, so don't run it if you have edits you haven't masked yet.
+
+Each entry in `questions` looks like this:
 
 ```json
 {
@@ -129,7 +142,7 @@ Each section sets the rules:
 
 At the top level, `minutes` is the real time limit, `defaultExamDate` is the starting exam date, and `"reviewed": false` shows the draft warning.
 
-For another exam, create a new file in `packs/` with its own `id` and point `PACK_URL` in `app.js` to it. The app loads one pack at a time; there is no exam picker yet. Questions are text only, with no images.
+For another exam, create a new `.json` file in `packs/` with its own `id`, run `npm run mask`, and point `PACK_URL` in `app.js` to the new `.dat` file. The app loads one pack at a time; there is no exam picker yet. Questions are text only, with no images.
 
 Run `npm test` after every change to the CPNS pack. It checks for duplicates, missing fields, and wrong option counts, and that always picking the longest or shortest TKP answer cannot pass. It does not check whether an answer is correct.
 
@@ -139,3 +152,11 @@ Run `npm test` after every change to the CPNS pack. It checks for duplicates, mi
 - Study material for each topic
 - An AI tutor that uses your own model key
 - More exams and an exam picker
+
+## License
+
+The **code** is under the [Apache License 2.0](LICENSE). Three parts are not (see [NOTICE](NOTICE)):
+
+- **Question bank** (`packs/`): all rights reserved. Please don't copy, publish, or sell the questions.
+- **Illustrations** (`art/`): by Boltbite, Ravi Sharma, and Spencer Lalonde on LottieFiles, under the [Lottie Simple License](art/LICENSE.md).
+- **lottie-web** (`vendor/`): under the [MIT License](vendor/lottie-web-LICENSE.md).

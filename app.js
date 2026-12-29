@@ -1,10 +1,14 @@
 import * as E from './engine.js';
 import { canLock, createLock, checkLock } from './lock.js';
+import { readPack } from './mask.js';
+import { playArt, stopArt } from './art.js';
 
-const PACK_URL = 'packs/cpns-skd.json';
-const pack = await (await fetch(PACK_URL)).json();
+const PACK_URL = 'packs/cpns-skd.dat';
+const pack = readPack(await (await fetch(PACK_URL)).arrayBuffer());
 const KEY = `exam-trainer:${pack.id}`;
 const LOCK_KEY = `${KEY}:lock`; // kept out of backups, because a lock only works on the device that made it
+const THEME_KEY = 'exam-trainer:theme'; // also read in index.html
+const THEMES = { auto: 'Otomatis', light: 'Terang', dark: 'Gelap' };
 const RELOCK_MS = 5 * 60000;
 const lockable = await canLock();
 const byId = new Map(pack.questions.map((q) => [q.id, q]));
@@ -44,8 +48,12 @@ const fmtTime = (ms) => {
 function go(v) {
   view = v;
   render();
+  $('#app').classList.add('enter'); // only on arrival, so answering doesn't replay it
   scrollTo(0, 0);
 }
+// A title with an illustration beside it.
+const hero = (art, title, text = '') =>
+  `<div class="hero"><div class="grow"><h1>${title}</h1>${text}</div><div class="art" data-art="${art}" aria-hidden="true"></div></div>`;
 
 // ---------- recording ----------
 function record(q, option) {
@@ -69,8 +77,8 @@ function home() {
     if (p.type === 'topic') return planCard(`Latihan ${p.topic.name}`, `Topik terlemah: ${p.topic.pct}% dari nilai maksimal.`, `exercise:${p.topic.id}`);
     return `<div class="card"><b>Jaga kondisi</b><p class="mute">Cukup ulangi kesalahan lama. Tidak perlu materi baru.</p></div>`;
   });
-  return `<h1>${left > 0 ? `${left} hari menuju ujian` : left === 0 ? 'Ujian hari ini. Semoga lancar!' : 'Tanggal ujian sudah lewat'}</h1>
-  <p class="mute">${esc(pack.name)}, ${fmtDate(db.examDate)}. Ubah tanggal di menu Nilai.</p>
+  return `${hero('study', left > 0 ? `${left} hari menuju ujian` : left === 0 ? 'Ujian hari ini. Semoga lancar!' : 'Tanggal ujian sudah lewat',
+    `<p class="mute">${esc(pack.name)}, ${fmtDate(db.examDate)}. Ubah tanggal di menu Nilai.</p>`)}
   ${db.run ? `<div class="note">Ada tryout yang belum selesai.</div><button class="primary full" data-do="resume">Lanjutkan tryout</button>` : ''}
   <h2>Rencana hari ini</h2>${items.join('') || '<div class="card">Tidak ada tugas wajib hari ini. Pilih latihan bebas bila sempat.</div>'}
   ${last ? `<h2>Tryout terakhir</h2><div class="card"><p class="mute">${esc(last.source)}, ${fmtDate(last.date)}</p>${bars(last.scores)}</div>` : ''}`;
@@ -130,7 +138,7 @@ function runView() {
   <p class="q">${esc(q.q)}</p>${options(item, r.answers[q.id], 'answer')}
   <div class="row"><button data-do="move:-1" ${r.at === 0 ? 'disabled' : ''}>Sebelumnya</button><button data-do="flag" aria-pressed="${!!r.flags[q.id]}" class="${r.flags[q.id] ? 'on' : ''}">Ragu</button><button class="primary" data-do="move:1" ${r.at === r.items.length - 1 ? 'disabled' : ''}>Berikutnya</button></div>
   <h2>${n} dari ${r.items.length} terjawab</h2>
-  <div class="grid">${r.items.map((x, i) => `<button data-do="jump:${i}" aria-label="Soal ${i + 1}${r.answers[x.id] == null ? ', kosong' : ', terjawab'}" class="${r.answers[x.id] != null ? 'good' : ''} ${r.flags[x.id] ? 'flag' : ''}" ${i === r.at ? 'style="outline:3px solid var(--main)"' : ''}>${i + 1}</button>`).join('')}</div>
+  <div class="grid">${r.items.map((x, i) => `<button data-do="jump:${i}" aria-label="Soal ${i + 1}${r.answers[x.id] == null ? ', kosong' : ', terjawab'}" class="${r.answers[x.id] != null ? 'on' : ''} ${r.flags[x.id] ? 'flag' : ''}" ${i === r.at ? 'style="outline:3px solid var(--main)"' : ''}>${i + 1}</button>`).join('')}</div>
   <p></p><button class="full" data-do="finish">Selesai dan lihat nilai</button>`;
 }
 function finish() {
@@ -147,8 +155,8 @@ function finish() {
 }
 function resultView() {
   const scores = Object.fromEntries(result.sections.map((s) => [s.id, s.score]));
-  return `<h1>Nilai ${result.total} dari ${result.max}</h1>
-  <p class="${result.passed ? 'pass' : 'fail'}">${result.passed ? 'Semua ambang batas terlampaui.' : 'Ada bagian yang belum mencapai ambang batas.'}</p>
+  return `${hero(result.passed ? 'trophy' : 'book', `Nilai ${result.total} dari ${result.max}`,
+    `<p class="${result.passed ? 'pass' : 'fail'}">${result.passed ? 'Semua ambang batas terlampaui.' : 'Ada bagian yang belum mencapai ambang batas.'}</p>`)}
   <div class="card">${bars(scores)}</div>
   <div class="card">${result.sections.map((s) => `<div class="row"><b>${s.id}</b><span>${Math.round(s.ms / 60000)} menit (saran ${pack.sections.find((x) => x.id === s.id).minutes}), ${s.blank} kosong</span></div>`).join('')}</div>
   <h2>${result.mistakes.length} soal masuk Buku Salah</h2><p class="mute">Tandai penyebabnya agar terlihat apa yang perlu diperbaiki.</p>
@@ -167,7 +175,7 @@ function reasonButtons(id) {
 function practiceView() {
   const stats = E.topicStats(pack, db.history);
   return `<h1>Latihan per topik</h1><p class="mute">Pembahasan muncul setelah setiap jawaban.</p>${pack.sections.map((s) => `<h2>${esc(s.name)}</h2>${stats.filter((t) => t.section === s.id).map((t) =>
-    `<button class="card full row" data-do="exercise:${t.id}"><span>${esc(t.name)}</span><span class="mute">${t.pct == null ? 'Belum dicoba' : `${t.pct}%`}</span></button>`).join('')}`).join('')}`;
+    `<button class="card full row" data-do="exercise:${t.id}"><span>${esc(t.name)}</span>${t.pct == null ? '<span class="mute">Belum dicoba</span>' : `<span class="ring" style="--p:${t.pct}">${t.pct}%</span>`}</button>`).join('')}`).join('')}`;
 }
 function startExercise(topic) {
   session = { kind: 'exercise', title: topicName(topic), items: E.buildExercise(pack, topic, db.history), at: 0, good: 0, chosen: null };
@@ -182,7 +190,7 @@ function startReview() {
 function sessionView() {
   const s = session;
   if (s.at >= s.items.length)
-    return `<h1>Selesai</h1><p>${s.good} dari ${s.items.length} ${s.kind === 'review' ? 'sudah dikuasai pada ulangan ini' : 'dijawab dengan baik'}.</p><button class="primary full" data-do="nav:home">Kembali ke rencana</button>`;
+    return `${hero(s.good === s.items.length ? 'trophy' : 'book', 'Selesai', `<p>${s.good} dari ${s.items.length} ${s.kind === 'review' ? 'sudah dikuasai pada ulangan ini' : 'dijawab dengan baik'}.</p>`)}<button class="primary full" data-do="nav:home">Kembali ke rencana</button>`;
   const item = s.items[s.at];
   const head = `<div class="row"><span>${esc(s.title)} · ${s.at + 1}/${s.items.length}</span><button data-do="nav:home">Keluar</button></div>`;
   if (item.manual) {
@@ -222,7 +230,7 @@ function mistakesView() {
   const open = db.mistakes.filter((m) => !m.done).sort((a, b) => (a.due < b.due ? -1 : 1));
   const due = E.dueMistakes(db.mistakes, today()).length;
   const count = (k) => open.filter((m) => m.reason === k).length;
-  return `<h1>Buku Salah</h1><p>${open.length} soal aktif, ${db.mistakes.length - open.length} sudah dikuasai.</p>
+  return `${hero('book', 'Buku Salah', `<p>${open.length} soal aktif, ${db.mistakes.length - open.length} sudah dikuasai.</p>`)}
   <button class="primary full" data-do="review" ${due ? '' : 'disabled'}>${due ? `Ulangi ${Math.min(due, E.REVIEW_BATCH)} dari ${due} soal` : 'Tidak ada yang jatuh tempo hari ini'}</button>
   ${open.length ? `<h2>Penyebab</h2><div class="card">${Object.entries(REASONS).map(([k, v]) => `<div class="row"><span>${v}</span><b>${count(k)}</b></div>`).join('')}</div>` : ''}
   <details class="card"><summary>Tambah soal dari tryout lain</summary><form data-form="mistake"><p></p>
@@ -234,14 +242,17 @@ function mistakesView() {
 
 // ---------- scores and settings ----------
 function scoresView() {
+  const theme = localStorage.getItem(THEME_KEY) || 'auto';
   return `<h1>Nilai</h1>${db.tryouts.map((t) => `<div class="card"><div class="row"><b>${fmtDate(t.date)}</b><span class="${t.passed ? 'pass' : 'fail'}">${t.passed ? 'Lolos ambang' : 'Belum lolos'}</span></div><p class="mute">${esc(t.source)}</p><p>${pack.sections.map((s) => `${s.id} ${t.scores[s.id]}`).join(' · ')} · Total ${pack.sections.reduce((n, s) => n + t.scores[s.id], 0)}</p></div>`).reverse().join('') || '<p class="mute">Belum ada tryout.</p>'}
   <details class="card"><summary>Catat nilai tryout lain</summary><form data-form="score"><p></p><label>Sumber<input name="source" required maxlength="60"></label><label>Tanggal<input type="date" name="date" value="${today()}" max="${today()}" required></label>
   ${pack.sections.map((s) => `<label>${s.id}<input type="number" name="${s.id}" min="0" max="${s.count * E.maxPoints(s)}" required></label>`).join('')}<button class="primary full">Simpan nilai</button></form></details>
+  <h2>Tampilan</h2><div class="switch">${Object.entries(THEMES).map(([k, v]) => `<button data-do="theme:${k}" aria-pressed="${k === theme}" class="${k === theme ? 'on' : ''}">${v}</button>`).join('')}</div>
   <h2>Pengaturan</h2><form class="card" data-form="settings"><label>Tanggal ujian<input type="date" name="examDate" value="${db.examDate}" required></label>
   ${pack.sections.map((s) => `<label>Target ${s.id} (ambang ${s.pass})<input type="number" name="${s.id}" min="${s.pass}" max="${s.count * E.maxPoints(s)}" value="${db.targets[s.id]}" required></label>`).join('')}<button class="full">Simpan pengaturan</button></form>
   ${lockSettings()}
   <h2>Cadangan</h2><p class="mute">Data hanya ada di browser ini. Unduh cadangan secara berkala, terutama sebelum ganti HP atau membersihkan browser.</p>
-  <div class="row wrap"><button data-do="export">Unduh cadangan</button><button data-do="import">Pulihkan cadangan</button></div><input type="file" id="file" accept=".json,application/json" hidden>`;
+  <div class="row wrap"><button data-do="export">Unduh cadangan</button><button data-do="import">Pulihkan cadangan</button></div><input type="file" id="file" accept=".json,application/json" hidden>
+  <p class="mute credit">Ilustrasi oleh Boltbite, Ravi Sharma, dan Spencer Lalonde di LottieFiles.</p>`;
 }
 function lockSettings() {
   const on = localStorage.getItem(LOCK_KEY);
@@ -275,10 +286,20 @@ async function importData(file) {
 
 // ---------- shell ----------
 const NAV = { home: 'Hari ini', tryout: 'Tryout', practice: 'Latihan', mistakes: 'Buku Salah', scores: 'Nilai' };
+const ICONS = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  tryout: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v4l3 2M9 2h6',
+  practice: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  mistakes: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4',
+  scores: 'M5 20v-7M12 20V5M19 20V10',
+};
 const VIEWS = { home, tryout: tryoutIntro, run: runView, result: resultView, practice: practiceView, session: sessionView, mistakes: mistakesView, scores: scoresView };
 
 function render() {
   clearInterval(timerId);
+  stopArt();
+  $('#app').className = '';
+  $('#app').dataset.view = locked ? 'lock' : view;
   if (locked) {
     $('#app').innerHTML = lockView();
     $('#nav').innerHTML = '';
@@ -286,7 +307,8 @@ function render() {
   }
   if (view === 'run' && Date.now() >= db.run.end) return finish();
   $('#app').innerHTML = VIEWS[view]();
-  $('#nav').innerHTML = NAV[view] ? Object.entries(NAV).map(([k, v]) => `<button data-do="nav:${k}" class="${k === view ? 'on' : ''}" ${k === view ? 'aria-current="page"' : ''}>${v}</button>`).join('') : '';
+  $('#nav').innerHTML = NAV[view] ? Object.entries(NAV).map(([k, v]) => `<button data-do="nav:${k}" class="${k === view ? 'on' : ''}" ${k === view ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>${v}</button>`).join('') : '';
+  playArt();
   if (view === 'run')
     timerId = setInterval(() => {
       if (Date.now() >= db.run.end) finish();
@@ -324,6 +346,12 @@ const ACTIONS = {
   reveal: () => { session.chosen = 0; render(); },
   self: (ok) => { settle(session.items[session.at].manual, ok === '1'); save(); next(); },
   remove: (id) => { if (confirm('Hapus soal ini dari Buku Salah?')) { db.mistakes = db.mistakes.filter((m) => m.id !== id); save(); render(); } },
+  theme: (k) => {
+    if (k === 'auto') localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, k);
+    applyTheme();
+    render();
+  },
   export: exportData,
   import: () => $('#file').click(),
   lockOn: async () => {

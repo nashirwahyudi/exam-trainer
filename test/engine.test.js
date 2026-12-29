@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as E from '../engine.js';
+import { readPack } from '../mask.js';
+
+const cpns = readPack(readFileSync(new URL('../packs/cpns-skd.dat', import.meta.url)));
 
 const pack = {
   sections: [
@@ -68,7 +71,7 @@ test('a big backlog is reviewed in batches', () => {
 });
 
 test('CPNS pack is complete and consistent', () => {
-  const p = JSON.parse(readFileSync(new URL('../packs/cpns-skd.json', import.meta.url)));
+  const p = cpns;
   assert.equal(new Set(p.questions.map((q) => q.id)).size, p.questions.length);
   assert.equal(new Set(p.questions.map((q) => q.q)).size, p.questions.length);
   for (const q of p.questions) {
@@ -88,7 +91,7 @@ test('CPNS pack is complete and consistent', () => {
 });
 
 test('two tryouts in a row share no questions, and exercises prefer unseen ones', () => {
-  const p = JSON.parse(readFileSync(new URL('../packs/cpns-skd.json', import.meta.url)));
+  const p = cpns;
   const first = E.buildTryout(p);
   const history = first.map((i) => ({ id: i.id }));
   const seen = new Set(first.map((i) => i.id));
@@ -97,11 +100,16 @@ test('two tryouts in a row share no questions, and exercises prefer unseen ones'
 });
 
 test('TKP cannot be passed by always picking the longest or shortest option', () => {
-  const p = JSON.parse(readFileSync(new URL('../packs/cpns-skd.json', import.meta.url)));
+  const p = cpns;
   const s = p.sections.find((x) => x.id === 'TKP');
   const qs = p.questions.filter((q) => E.sectionOf(p, q) === s);
   for (const sign of [1, -1]) {
     const pts = qs.map((q) => s.points[q.o.map((o, i) => [sign * o.length, i]).sort((a, b) => b[0] - a[0])[0][1]]);
     assert.ok((pts.reduce((a, b) => a + b) / qs.length) * s.count < s.pass);
   }
+});
+
+test('the published pack file cannot be read as plain text', () => {
+  const raw = readFileSync(new URL('../packs/cpns-skd.dat', import.meta.url), 'latin1');
+  for (const word of ['Pancasila', 'questions', 'TWK']) assert.ok(!raw.includes(word), word);
 });

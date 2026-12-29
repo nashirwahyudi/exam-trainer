@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Latihan Ujian</title>
 <link rel="icon" href="data:,">
+<script>
+// Runs before the page is drawn, so the wrong theme never flashes.
+function applyTheme() {
+  document.documentElement.dataset.theme = localStorage.getItem('exam-trainer:theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

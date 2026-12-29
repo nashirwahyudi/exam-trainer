@@ -1,1 +1,12 @@
-{ "name": "exam-trainer", "private": true, "type": "module", "scripts": { "test": "node --test test/", "start": "python3 -m http.server 4173" } }
+{
+  "name": "exam-trainer",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "start": "python3 -m http.server 4173",
+    "mask": "node tools/mask-pack.js mask",
+    "unmask": "node tools/mask-pack.js unmask"
+  }
+}
