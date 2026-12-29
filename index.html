@@ -8,7 +8,9 @@
 <script>
 // Runs before the page is drawn, so the wrong theme never flashes.
 function applyTheme() {
-  document.documentElement.dataset.theme = localStorage.getItem('exam-trainer:theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const choice = localStorage.getItem('exam-trainer:theme') || 'light';
+  const device = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = choice === 'auto' ? device : choice;
 }
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);

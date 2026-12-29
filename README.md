@@ -44,7 +44,7 @@ npm test
 | Buku Salah | Mistakes waiting for review, including ones you add from other tryouts |
 | Nilai | Score history, theme, exam date, personal targets, app lock, and backups |
 
-The app follows the phone's light or dark setting. To choose one yourself, open **Nilai → Tampilan**. Animations are off during a timed tryout, and everywhere if the phone is set to reduce motion.
+The app opens in its light theme. Tap the sun/moon button on **Hari ini** to switch, or go to **Nilai → Tampilan** to follow the phone's setting instead. Animations are off during a timed tryout, and everywhere if the phone is set to reduce motion.
 
 ### What decides the daily plan
 

@@ -8,7 +8,7 @@ const pack = readPack(await (await fetch(PACK_URL)).arrayBuffer());
 const KEY = `exam-trainer:${pack.id}`;
 const LOCK_KEY = `${KEY}:lock`; // kept out of backups, because a lock only works on the device that made it
 const THEME_KEY = 'exam-trainer:theme'; // also read in index.html
-const THEMES = { auto: 'Otomatis', light: 'Terang', dark: 'Gelap' };
+const THEMES = { light: 'Terang', dark: 'Gelap', auto: 'Ikuti HP' };
 const RELOCK_MS = 5 * 60000;
 const lockable = await canLock();
 const byId = new Map(pack.questions.map((q) => [q.id, q]));
@@ -51,6 +51,10 @@ function go(v) {
   $('#app').classList.add('enter'); // only on arrival, so answering doesn't replay it
   scrollTo(0, 0);
 }
+// Both icons are always there; style.css shows the one for the theme you would switch to.
+const themeButton = `<button class="icon" data-do="flipTheme" aria-label="Ganti tema terang atau gelap">
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/></svg></button>`;
 // A title with an illustration beside it.
 const hero = (art, title, text = '') =>
   `<div class="hero"><div class="grow"><h1>${title}</h1>${text}</div><div class="art" data-art="${art}" aria-hidden="true"></div></div>`;
@@ -77,7 +81,7 @@ function home() {
     if (p.type === 'topic') return planCard(`Latihan ${p.topic.name}`, `Topik terlemah: ${p.topic.pct}% dari nilai maksimal.`, `exercise:${p.topic.id}`);
     return `<div class="card"><b>Jaga kondisi</b><p class="mute">Cukup ulangi kesalahan lama. Tidak perlu materi baru.</p></div>`;
   });
-  return `${hero('study', left > 0 ? `${left} hari menuju ujian` : left === 0 ? 'Ujian hari ini. Semoga lancar!' : 'Tanggal ujian sudah lewat',
+  return `<div class="row"><b>Latihan Ujian</b>${themeButton}</div>${hero('study', left > 0 ? `${left} hari menuju ujian` : left === 0 ? 'Ujian hari ini. Semoga lancar!' : 'Tanggal ujian sudah lewat',
     `<p class="mute">${esc(pack.name)}, ${fmtDate(db.examDate)}. Ubah tanggal di menu Nilai.</p>`)}
   ${db.run ? `<div class="note">Ada tryout yang belum selesai.</div><button class="primary full" data-do="resume">Lanjutkan tryout</button>` : ''}
   <h2>Rencana hari ini</h2>${items.join('') || '<div class="card">Tidak ada tugas wajib hari ini. Pilih latihan bebas bila sempat.</div>'}
@@ -242,7 +246,7 @@ function mistakesView() {
 
 // ---------- scores and settings ----------
 function scoresView() {
-  const theme = localStorage.getItem(THEME_KEY) || 'auto';
+  const theme = localStorage.getItem(THEME_KEY) || 'light';
   return `<h1>Nilai</h1>${db.tryouts.map((t) => `<div class="card"><div class="row"><b>${fmtDate(t.date)}</b><span class="${t.passed ? 'pass' : 'fail'}">${t.passed ? 'Lolos ambang' : 'Belum lolos'}</span></div><p class="mute">${esc(t.source)}</p><p>${pack.sections.map((s) => `${s.id} ${t.scores[s.id]}`).join(' · ')} · Total ${pack.sections.reduce((n, s) => n + t.scores[s.id], 0)}</p></div>`).reverse().join('') || '<p class="mute">Belum ada tryout.</p>'}
   <details class="card"><summary>Catat nilai tryout lain</summary><form data-form="score"><p></p><label>Sumber<input name="source" required maxlength="60"></label><label>Tanggal<input type="date" name="date" value="${today()}" max="${today()}" required></label>
   ${pack.sections.map((s) => `<label>${s.id}<input type="number" name="${s.id}" min="0" max="${s.count * E.maxPoints(s)}" required></label>`).join('')}<button class="primary full">Simpan nilai</button></form></details>
@@ -347,10 +351,13 @@ const ACTIONS = {
   self: (ok) => { settle(session.items[session.at].manual, ok === '1'); save(); next(); },
   remove: (id) => { if (confirm('Hapus soal ini dari Buku Salah?')) { db.mistakes = db.mistakes.filter((m) => m.id !== id); save(); render(); } },
   theme: (k) => {
-    if (k === 'auto') localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, k);
+    localStorage.setItem(THEME_KEY, k);
     applyTheme();
     render();
+  },
+  flipTheme: () => {
+    localStorage.setItem(THEME_KEY, document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    applyTheme();
   },
   export: exportData,
   import: () => $('#file').click(),
