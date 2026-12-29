@@ -42,7 +42,7 @@ npm test
 | Tryout | A full timed exam that saves every answer |
 | Latihan | Ten questions on one topic, explained after each answer |
 | Buku Salah | Mistakes waiting for review, including ones you add from other tryouts |
-| Nilai | Score history, exam date, personal targets, and backups |
+| Nilai | Score history, exam date, personal targets, app lock, and backups |
 
 ### What decides the daily plan
 
@@ -72,12 +72,21 @@ Known limits of the bank:
 
 Progress stays in your browser's `localStorage`. There is no account, server database, or tracking. Clearing browser data or changing phones erases it, so use **Unduh cadangan** to save a copy and **Pulihkan cadangan** to restore it.
 
+### App lock
+
+**Nilai → Kunci aplikasi** makes the app ask for the phone's fingerprint, face, or PIN when it opens, and again after 5 minutes away. It is off by default, and each device has its own lock.
+
+- **It is a screen lock, not access control.** It deters someone holding the phone. It does not encrypt saved data, and anyone with the web address can still open the app on their own device. Restricting who can open the site has to be done by the web host.
+- **It needs HTTPS**, or `http://localhost:4173` on your own computer. It is not available through a plain `http://` network address or `127.0.0.1`.
+- **If it can't be unlocked**, the only way back in is to erase the app's data in that browser and restore a backup. Download one before turning the lock on.
+
 ## Project structure
 
 | File | Purpose |
 |---|---|
 | `engine.js` | Scoring, question selection, review schedule, and daily plan. Knows nothing about CPNS. |
 | `app.js` | Screens, saved data, and user actions |
+| `lock.js` | Fingerprint, face, or PIN lock |
 | `packs/cpns-skd.json` | Exam rules and questions |
 | `test/engine.test.js` | Tests for the engine and the CPNS pack |
 | `index.html`, `style.css` | Page shell and styling |

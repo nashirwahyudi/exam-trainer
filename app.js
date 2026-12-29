@@ -1,8 +1,12 @@
 import * as E from './engine.js';
+import { canLock, createLock, checkLock } from './lock.js';
 
 const PACK_URL = 'packs/cpns-skd.json';
 const pack = await (await fetch(PACK_URL)).json();
 const KEY = `exam-trainer:${pack.id}`;
+const LOCK_KEY = `${KEY}:lock`; // kept out of backups, because a lock only works on the device that made it
+const RELOCK_MS = 5 * 60000;
+const lockable = await canLock();
 const byId = new Map(pack.questions.map((q) => [q.id, q]));
 const topics = pack.sections.flatMap((s) => s.topics.map((t) => ({ ...t, section: s.id })));
 const topicName = (id) => topics.find((t) => t.id === id).name;
@@ -22,6 +26,8 @@ let view = 'home';
 let session = null; // exercise or review in progress
 let result = null;
 let timerId = null;
+let locked = !!localStorage.getItem(LOCK_KEY);
+let hiddenAt = 0;
 
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 const today = () => E.dateStr();
@@ -233,8 +239,22 @@ function scoresView() {
   ${pack.sections.map((s) => `<label>${s.id}<input type="number" name="${s.id}" min="0" max="${s.count * E.maxPoints(s)}" required></label>`).join('')}<button class="primary full">Simpan nilai</button></form></details>
   <h2>Pengaturan</h2><form class="card" data-form="settings"><label>Tanggal ujian<input type="date" name="examDate" value="${db.examDate}" required></label>
   ${pack.sections.map((s) => `<label>Target ${s.id} (ambang ${s.pass})<input type="number" name="${s.id}" min="${s.pass}" max="${s.count * E.maxPoints(s)}" value="${db.targets[s.id]}" required></label>`).join('')}<button class="full">Simpan pengaturan</button></form>
+  ${lockSettings()}
   <h2>Cadangan</h2><p class="mute">Data hanya ada di browser ini. Unduh cadangan secara berkala, terutama sebelum ganti HP atau membersihkan browser.</p>
   <div class="row wrap"><button data-do="export">Unduh cadangan</button><button data-do="import">Pulihkan cadangan</button></div><input type="file" id="file" accept=".json,application/json" hidden>`;
+}
+function lockSettings() {
+  const on = localStorage.getItem(LOCK_KEY);
+  return `<h2>Kunci aplikasi</h2>${on || lockable
+    ? `<p class="mute">${on ? 'Kunci aktif.' : 'Minta sidik jari, wajah, atau PIN HP saat aplikasi dibuka.'} Aplikasi terkunci lagi setelah ditinggal 5 menit. Kunci ini hanya berlaku di HP ini dan tidak mengenkripsi data.</p>
+  ${on ? '' : '<p class="mute">Unduh cadangan lebih dulu, untuk berjaga-jaga bila kunci tidak bisa dibuka.</p>'}<button class="full" data-do="${on ? 'lockOff' : 'lockOn'}">${on ? 'Matikan kunci' : 'Aktifkan kunci'}</button>`
+    : '<p class="mute">Tidak tersedia di sini. Perlu alamat https dan HP yang memakai sidik jari, wajah, atau PIN.</p>'}`;
+}
+function lockView() {
+  return `<h1>Aplikasi terkunci</h1><p>Gunakan sidik jari, wajah, atau PIN HP ini.</p>
+  <button class="primary full" data-do="unlock">Buka kunci</button>
+  <details class="card"><summary>Tidak bisa membuka?</summary><p>Satu-satunya cara lain adalah menghapus semua data di browser ini, lalu memulihkannya dari berkas cadangan di menu Nilai.</p>
+  <button class="danger full" data-do="lockReset">Hapus semua data</button></details>`;
 }
 function exportData() {
   const a = document.createElement('a');
@@ -259,6 +279,11 @@ const VIEWS = { home, tryout: tryoutIntro, run: runView, result: resultView, pra
 
 function render() {
   clearInterval(timerId);
+  if (locked) {
+    $('#app').innerHTML = lockView();
+    $('#nav').innerHTML = '';
+    return;
+  }
   if (view === 'run' && Date.now() >= db.run.end) return finish();
   $('#app').innerHTML = VIEWS[view]();
   $('#nav').innerHTML = NAV[view] ? Object.entries(NAV).map(([k, v]) => `<button data-do="nav:${k}" class="${k === view ? 'on' : ''}" ${k === view ? 'aria-current="page"' : ''}>${v}</button>`).join('') : '';
@@ -301,12 +326,39 @@ const ACTIONS = {
   remove: (id) => { if (confirm('Hapus soal ini dari Buku Salah?')) { db.mistakes = db.mistakes.filter((m) => m.id !== id); save(); render(); } },
   export: exportData,
   import: () => $('#file').click(),
+  lockOn: async () => {
+    try { localStorage.setItem(LOCK_KEY, await createLock(document.title)); } catch { return alert('Kunci belum aktif. Coba lagi.'); }
+    render();
+  },
+  lockOff: async () => {
+    try { await checkLock(localStorage.getItem(LOCK_KEY)); } catch { return alert('Kunci tetap aktif.'); }
+    localStorage.removeItem(LOCK_KEY);
+    render();
+  },
+  unlock: async () => {
+    try { await checkLock(localStorage.getItem(LOCK_KEY)); } catch { return alert('Belum terbuka. Coba lagi.'); }
+    locked = false;
+    render();
+  },
+  lockReset: () => {
+    if (!confirm('Hapus semua nilai, riwayat, dan Buku Salah di browser ini? Tindakan ini tidak bisa dibatalkan.')) return;
+    localStorage.removeItem(KEY);
+    localStorage.removeItem(LOCK_KEY);
+    location.reload();
+  },
 };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]');
   if (!b || b.disabled) return;
   const [name, ...args] = b.dataset.do.split(':');
   ACTIONS[name](...args);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (localStorage.getItem(LOCK_KEY) && Date.now() - hiddenAt >= RELOCK_MS) {
+    locked = true;
+    render();
+  }
 });
 document.addEventListener('change', (e) => { if (e.target.id === 'file' && e.target.files[0]) importData(e.target.files[0]); });
 document.addEventListener('submit', (e) => {
