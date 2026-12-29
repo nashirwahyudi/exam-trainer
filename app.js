@@ -28,6 +28,7 @@ const fresh = () => ({
 let db = JSON.parse(localStorage.getItem(KEY)) || fresh();
 let view = 'home';
 let session = null; // exercise or review in progress
+let lesson = null; // topic whose study material is open
 let result = null;
 let timerId = null;
 let locked = !!localStorage.getItem(LOCK_KEY);
@@ -78,7 +79,7 @@ function home() {
     if (p.type === 'review') return planCard(`Ulangi ${p.count} soal dari Buku Salah`, p.due > p.count ? `Kerjakan ini lebih dulu. Total antrean ${p.due} soal.` : 'Kerjakan ini lebih dulu.', 'review');
     if (p.type === 'tryout')
       return planCard(p.first ? 'Kerjakan tryout pertama' : 'Kerjakan satu tryout penuh', p.first ? 'Hasilnya menentukan rencana harian.' : `${pack.minutes} menit tanpa jeda.`, 'nav:tryout');
-    if (p.type === 'topic') return planCard(`Latihan ${p.topic.name}`, `Topik terlemah: ${p.topic.pct}% dari nilai maksimal.`, `exercise:${p.topic.id}`);
+    if (p.type === 'topic') return planCard(`Pelajari ${p.topic.name}`, `Topik terlemah: ${p.topic.pct}% dari nilai maksimal. Baca materinya, lalu kerjakan soalnya.`, `lesson:${p.topic.id}`);
     return `<div class="card"><b>Jaga kondisi</b><p class="mute">Cukup ulangi kesalahan lama. Tidak perlu materi baru.</p></div>`;
   });
   return `<div class="row"><b>Latihan Ujian</b>${themeButton}</div>${hero('study', left > 0 ? `${left} hari menuju ujian` : left === 0 ? 'Ujian hari ini. Semoga lancar!' : 'Tanggal ujian sudah lewat',
@@ -178,8 +179,17 @@ function reasonButtons(id) {
 // ---------- exercise and review ----------
 function practiceView() {
   const stats = E.topicStats(pack, db.history);
-  return `<h1>Latihan per topik</h1><p class="mute">Pembahasan muncul setelah setiap jawaban.</p>${pack.sections.map((s) => `<h2>${esc(s.name)}</h2>${stats.filter((t) => t.section === s.id).map((t) =>
-    `<button class="card full row" data-do="exercise:${t.id}"><span>${esc(t.name)}</span>${t.pct == null ? '<span class="mute">Belum dicoba</span>' : `<span class="ring" style="--p:${t.pct}">${t.pct}%</span>`}</button>`).join('')}`).join('')}`;
+  return `<h1>Materi dan latihan</h1><p class="mute">Pilih topik untuk membaca ringkasan materi dan mengerjakan soalnya.</p>${pack.sections.map((s) => `<h2>${esc(s.name)}</h2>${stats.filter((t) => t.section === s.id).map((t) =>
+    `<button class="card full row" data-do="lesson:${t.id}"><span>${esc(t.name)}</span>${t.pct == null ? '<span class="mute">Belum dicoba</span>' : `<span class="ring" style="--p:${t.pct}">${t.pct}%</span>`}</button>`).join('')}`).join('')}`;
+}
+function lessonView() {
+  const t = topics.find((x) => x.id === lesson);
+  const start = `<button class="primary full" data-do="exercise:${t.id}">Latihan 10 soal</button>`;
+  return `<div class="row"><span>${esc(pack.sections.find((s) => s.id === t.section).name)}</span><button data-do="nav:practice">Kembali</button></div>
+  <h1>${esc(t.name)}</h1><p>${start}</p>
+  ${t.lesson.map((b) => `<section class="card"><h2>${esc(b.h)}</h2><ul>${b.p.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join('')}
+  <section class="card"><h2>Sumber bacaan</h2><ul>${t.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a></li>`).join('')}</ul></section>
+  ${pack.reviewed ? '' : '<div class="note">Ringkasan ini dibuat AI dan belum diperiksa ahli. Bila ada yang meragukan, ikuti sumbernya.</div>'}${start}`;
 }
 function startExercise(topic) {
   session = { kind: 'exercise', title: topicName(topic), items: E.buildExercise(pack, topic, db.history), at: 0, good: 0, chosen: null };
@@ -289,15 +299,15 @@ async function importData(file) {
 }
 
 // ---------- shell ----------
-const NAV = { home: 'Hari ini', tryout: 'Tryout', practice: 'Latihan', mistakes: 'Buku Salah', scores: 'Nilai' };
+const NAV = { home: 'Hari ini', tryout: 'Tryout', practice: 'Belajar', mistakes: 'Buku Salah', scores: 'Nilai' };
 const ICONS = {
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   tryout: 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v4l3 2M9 2h6',
-  practice: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  practice: 'M12 7c-2-2-5-2-8-2v13c3 0 6 0 8 2 2-2 5-2 8-2V5c-3 0-6 0-8 2zM12 7v13',
   mistakes: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 9h6M9 13h4',
   scores: 'M5 20v-7M12 20V5M19 20V10',
 };
-const VIEWS = { home, tryout: tryoutIntro, run: runView, result: resultView, practice: practiceView, session: sessionView, mistakes: mistakesView, scores: scoresView };
+const VIEWS = { home, tryout: tryoutIntro, run: runView, result: resultView, practice: practiceView, lesson: lessonView, session: sessionView, mistakes: mistakesView, scores: scoresView };
 
 function render() {
   clearInterval(timerId);
@@ -343,6 +353,7 @@ const ACTIONS = {
     save();
     document.querySelector(`[data-reasons="${id}"]`).outerHTML = reasonButtons(id);
   },
+  lesson: (topic) => { lesson = topic; go('lesson'); },
   exercise: startExercise,
   review: startReview,
   pick: (o) => pick(Number(o)),

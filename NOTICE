@@ -5,8 +5,8 @@ The code is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 These parts are NOT covered by that license:
 
-- packs/   The question bank. All rights reserved. You may not copy, publish
-           or sell the questions without permission.
+- packs/   The question bank and study notes. All rights reserved. You may not
+           copy, publish or sell them without permission.
 - art/     Illustrations from LottieFiles, under the Lottie Simple License
            (see art/LICENSE.md).
 - vendor/  lottie-web, under the MIT License (see vendor/lottie-web-LICENSE.md).

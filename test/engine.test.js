@@ -90,13 +90,24 @@ test('CPNS pack is complete and consistent', () => {
   assert.ok(new Set(t.map((i) => i.order.indexOf(0))).size === 5);
 });
 
-test('two tryouts in a row share no questions, and exercises prefer unseen ones', () => {
+test('every CPNS topic has study material with sources', () => {
+  for (const t of cpns.sections.flatMap((s) => s.topics)) {
+    assert.ok(t.lesson.length && t.lesson.every((b) => b.h && b.p.length), t.id);
+    assert.ok(t.sources.length && t.sources.every((s) => s.name && s.url.startsWith('https://')), t.id);
+  }
+});
+
+test('three tryouts in a row share no questions, and exercises prefer unseen ones', () => {
   const p = cpns;
   const first = E.buildTryout(p);
   const history = first.map((i) => ({ id: i.id }));
   const seen = new Set(first.map((i) => i.id));
-  assert.equal(E.buildTryout(p, history).filter((i) => seen.has(i.id)).length, 0);
   assert.equal(E.buildExercise(p, 'nas', history).filter((i) => seen.has(i.id)).length, 0);
+  for (let n = 2; n <= 3; n++) {
+    const t = E.buildTryout(p, history);
+    assert.equal(t.filter((i) => seen.has(i.id)).length, 0);
+    t.forEach((i) => { seen.add(i.id); history.push({ id: i.id }); });
+  }
 });
 
 test('TKP cannot be passed by always picking the longest or shortest option', () => {

@@ -4,7 +4,7 @@ A mobile-friendly website for practising timed exams. It runs full tryouts, reme
 
 The first exam is **SKD CPNS 2026**, the computer-based screening test for Indonesian civil servants. The interface is in Indonesian. The engine works with any multiple-choice exam that fits the [pack format](#add-questions-or-another-exam).
 
-> **Draft question bank.** All 286 questions were written by AI and have not been reviewed by an expert. The TKP scoring in particular is an estimate. Use scores to find weak topics, not to predict whether you will pass.
+> **Draft question bank.** All 376 questions and the study notes were written by AI and have not been reviewed by an expert. The TKP scoring in particular is an estimate. Use scores to find weak topics, not to predict whether you will pass.
 
 ## Run it
 
@@ -40,7 +40,7 @@ npm test
 |---|---|
 | Hari ini | Today's plan and the latest score |
 | Tryout | A full timed exam that saves every answer |
-| Latihan | Ten questions on one topic, explained after each answer |
+| Belajar | Study notes for each topic with links to their sources, then ten questions explained after each answer |
 | Buku Salah | Mistakes waiting for review, including ones you add from other tryouts |
 | Nilai | Score history, theme, exam date, personal targets, app lock, and backups |
 
@@ -58,16 +58,17 @@ A tryout has 110 questions in 100 minutes. You must reach the pass mark in **eve
 
 | Section | Questions per tryout | Pass mark | Maximum | Points per question | In the bank |
 |---|---|---|---|---|---|
-| TWK | 30 | 65 | 150 | 5 or 0 | 90 |
-| TIU | 35 | 80 | 175 | 5 or 0 | 105 |
-| TKP | 45 | 166 | 225 | 1 to 5 | 91 |
+| TWK | 30 | 65 | 150 | 5 or 0 | 120 |
+| TIU | 35 | 80 | 175 | 5 or 0 | 121 |
+| TKP | 45 | 166 | 225 | 1 to 5 | 135 |
 
 The pass marks come from [news coverage of the 2026 rules](https://www.detik.com/edu/detikpedia/d-8806303/nilai-minimum-skd-cpns-cek-ketentuan-lulusan-cum-laude-dan-diaspora) for general applicants, not from the decree itself. Check the official announcement for your own category.
 
 Known limits of the bank:
 
-- **Sources:** 69 of the 90 TWK questions name a source in their explanation. No TIU or TKP question does.
-- **Repeats:** questions you have seen least come first. Two tryouts in a row share no questions, but a third repeats almost all of TKP. Topic exercises use the same questions.
+- **Sources:** 99 of the 120 TWK questions name a source in their explanation. No TIU or TKP question does, but every topic's study notes link to their sources.
+- **TKP answer order:** the official weights are not published. The rankings in the questions and study notes are estimates.
+- **Repeats:** questions you have seen least come first. Three tryouts in a row share no questions, if no topic exercises are done in between. Exercises use the same questions.
 - **No real exam questions:** the bank contains no leaked or recalled questions. [Sharing SKD questions is reportedly banned](https://economy.okezone.com/read/2024/10/29/320/3079868/bocorkan-soal-skd-cpns-langsung-didiskualifikasi?page=all) and can lead to disqualification, so please don't contribute any.
 
 ## Your data
@@ -90,7 +91,7 @@ Progress stays in your browser's `localStorage`. There is no account, server dat
 | `app.js` | Screens, saved data, and user actions |
 | `lock.js` | Fingerprint, face, or PIN lock |
 | `mask.js`, `tools/mask-pack.js` | Scramble and unscramble the question pack |
-| `packs/cpns-skd.dat` | Exam rules and questions, scrambled |
+| `packs/cpns-skd.dat` | Exam rules, study notes, and questions, scrambled |
 | `art.js`, `art/` | Illustrations and the code that plays them |
 | `vendor/` | The lottie-web animation player |
 | `test/engine.test.js` | Tests for the engine and the CPNS pack |
@@ -140,16 +141,24 @@ Each section sets the rules:
 | `reviewBelow` | Answers earning fewer points than this go to Buku Salah |
 | `minutes` | Suggested time, shown as guidance only |
 
+Each topic has its study notes:
+
+| Field | Meaning |
+|---|---|
+| `lesson` | A list of blocks, each with a heading `h` and a list of points `p`. Plain text only. |
+| `sources` | A list of links, each with a `name` and an `https` `url` |
+
+Write notes in your own words and link to the source instead of copying it.
+
 At the top level, `minutes` is the real time limit, `defaultExamDate` is the starting exam date, and `"reviewed": false` shows the draft warning.
 
 For another exam, create a new `.json` file in `packs/` with its own `id`, run `npm run mask`, and point `PACK_URL` in `app.js` to the new `.dat` file. The app loads one pack at a time; there is no exam picker yet. Questions are text only, with no images.
 
-Run `npm test` after every change to the CPNS pack. It checks for duplicates, missing fields, and wrong option counts, and that always picking the longest or shortest TKP answer cannot pass. It does not check whether an answer is correct.
+Run `npm test` after every change to the CPNS pack. It checks for duplicates, missing fields, wrong option counts, and topics without study notes, and that always picking the longest or shortest TKP answer cannot pass. It does not check whether an answer or a study note is correct.
 
 ## Not built yet
 
-- Expert review of the questions and TKP scoring
-- Study material for each topic
+- Expert review of the questions, study notes, and TKP scoring
 - An AI tutor that uses your own model key
 - More exams and an exam picker
 
@@ -157,6 +166,6 @@ Run `npm test` after every change to the CPNS pack. It checks for duplicates, mi
 
 The **code** is under the [Apache License 2.0](LICENSE). Three parts are not (see [NOTICE](NOTICE)):
 
-- **Question bank** (`packs/`): all rights reserved. Please don't copy, publish, or sell the questions.
+- **Question bank and study notes** (`packs/`): all rights reserved. Please don't copy, publish, or sell them.
 - **Illustrations** (`art/`): by Boltbite, Ravi Sharma, and Spencer Lalonde on LottieFiles, under the [Lottie Simple License](art/LICENSE.md).
 - **lottie-web** (`vendor/`): under the [MIT License](vendor/lottie-web-LICENSE.md).
